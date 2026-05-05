@@ -67,17 +67,25 @@ export default function PaymentRecords() {
     }, []);
 
     const fetchPayments = async () => {
-        const { data, error } = await supabase
-            .from("payments")
-            .select("*")
-            .order("created_at", { ascending: false });
+        try {
+            const { data, error } = await supabase
+                .from("payments")
+                .select("*")
+                .order("created_at", { ascending: false });
 
-        if (error) {
-            console.error("Error fetching payments:", error);
-            return;
+            if (error) {
+                console.error("Error fetching payments:", error);
+                Alert.alert("Records Error", `Payments fetch failed:\n${error.message}\n\nCode: ${error.code || 'N/A'}`);
+                setPayments([]); // Show empty state
+                return;
+            }
+
+            setPayments(data || []);
+        } catch (e) {
+            console.error("Unexpected fetchPayments error:", e);
+            Alert.alert("Connection Error", "Failed to load payment records.");
+            setPayments([]);
         }
-
-        setPayments(data || []);
     };
 
     /* ===== DATE FORMAT ===== */

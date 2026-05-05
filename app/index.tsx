@@ -5,6 +5,7 @@ import { router } from "expo-router";
 import { useEffect, useState } from "react";
 import {
   ActivityIndicator,
+  Alert,
   Dimensions,
   ImageBackground,
   Platform,
@@ -150,17 +151,27 @@ export default function Home() {
         }
 
         // Fetch Payment Pending and Received totals
-        const { data: paymentData, error: paymentError } = await supabase
-          .from("payments")
-          .select("amount, status");
+        try {
+          const { data: paymentData, error: paymentError } = await supabase
+            .from("payments")
+            .select("amount, status");
 
-        if (paymentError) {
-          console.error("Error fetching payments:", paymentError);
-        } else if (paymentData) {
-          const pending = paymentData.filter(p => p.status === "pending").reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
-          const received = paymentData.filter(p => p.status === "received").reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
-          setPaymentPending(pending);
-          setPaymentReceived(received);
+          if (paymentError) {
+            console.error("Error fetching payments:", paymentError);
+            Alert.alert("Dashboard Error", `Payments data unavailable:\n${paymentError.message}\n\nCode: ${paymentError.code || 'N/A'}`);
+            setPaymentPending(0);
+            setPaymentReceived(0);
+          } else if (paymentData) {
+            const pending = paymentData.filter(p => p.status === "pending").reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
+            const received = paymentData.filter(p => p.status === "received").reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
+            setPaymentPending(pending);
+            setPaymentReceived(received);
+          }
+        } catch (e) {
+          console.error("Dashboard payments fetch error:", e);
+          Alert.alert("Connection Error", "Payments dashboard unavailable.");
+          setPaymentPending(0);
+          setPaymentReceived(0);
         }
       } catch (error) {
         console.error("Error fetching dashboard data:", error);

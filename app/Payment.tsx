@@ -75,6 +75,8 @@ export default function Payment() {
     const [search, setSearch] = useState("");
     const [shareModalVisible, setShareModalVisible] = useState(false);
     const [shareItem, setShareItem] = useState<PaymentRecord | null>(null);
+    
+    const [testResults, setTestResults] = useState<string[]>([]);
 
     const [formSlide] = useState(new Animated.Value(300));
     const [fadeAnim] = useState(new Animated.Value(0));
@@ -159,19 +161,50 @@ export default function Payment() {
     useEffect(() => { fetchPayments(); }, []);
     useEffect(() => { fetchCompanies(); }, []);
 
-    const fetchPayments = async () => {
-        const { data, error } = await supabase.from("payments").select("*").order("created_at", { ascending: false });
-        if (error) { console.error("Error fetching payments:", error); return; }
-        setPayments(data || []);
-        setLatestPayment(data?.[0] || null);
+const fetchPayments = async () => {
+        try {
+            const { data, error } = await supabase.from("payments").select("*").order("created_at", { ascending: false });
+            if (error) { 
+                console.error("Error fetching payments:", error);
+                Alert.alert("Database Error", `Payments fetch failed:\n${error.message}\n\nCode: ${error.code || 'N/A'}\nStatus: ${error.status || 'N/A'}`);
+                setPayments([]); // Ensure UI shows offline mode
+                return; 
+            }
+            setPayments(data || []);
+            setLatestPayment(data?.[0] || null);
+        } catch (e) {
+            console.error("Unexpected error in fetchPayments:", e);
+            Alert.alert("Connection Error", "Failed to connect to database. Check internet.");
+            setPayments([]);
+        }
     };
 
-    const fetchCompanies = async () => {
-        const { data, error } = await supabase.from("companies").select("name");
-        if (error) { console.error("Error fetching companies:", error); return; }
-        const companyNames = (data || []).map((c: Company) => c.name);
-        const allCompanies = [...new Set([...DEFAULT_COMPANIES, ...companyNames])];
-        setCompanies(allCompanies);
+const fetchCompanies = async () => {
+        try {
+            const { data, error } = await supabase.from("companies").select("name");
+            if (error) { 
+                console.error("Error fetching companies:", error);
+                Alert.alert("Database Error", `Companies fetch failed:\n${error.message}\n\nCode: ${error.code || 'N/A'}\nStatus: ${error.status || 'N/A'}`);
+                setCompanies(DEFAULT_COMPANIES); // Fallback to defaults
+                return; 
+            }
+            const companyNames = (data || []).map((c: Company) => c.name);
+            const allCompanies = [...new Set([...DEFAULT_COMPANIES, ...companyNames])];
+            setCompanies(allCompanies);
+        } catch (e) {
+            console.error("Unexpected error in fetchCompanies:", e);
+            Alert.alert("Connection Error", "Failed to connect to database.");
+            setCompanies(DEFAULT_COMPANIES);
+        }
+    };
+
+    const testDBConnection = async () => {
+        try {
+            await testSupabaseConnection();
+            Alert.alert("✅ DB Test Complete", "Check console logs above.\n\n❌ = Deploy supabase_schema_latest.sql\n✅ = Tables accessible");
+        } catch (error) {
+            Alert.alert("❌ Test Failed", `Connection issue:\n${error}`);
+        }
     };
 
     const resetForm = () => {
@@ -324,11 +357,14 @@ export default function Payment() {
                     <View style={styles.syncingBanner}><Text style={styles.syncingText}>🔄 Syncing offline payments...</Text></View>
                 )}
                 <View style={styles.header}>
-                    <Text style={[styles.headerTitle, { color: colors.text }]}>💰 Payments</Text>
-                    <TouchableOpacity onPress={() => router.push("/payment-records")} style={[styles.recordsButton, { backgroundColor: isLight ? "#F3F4F6" : "#1E293B", borderColor: colors.border }]}>
-                        <Text style={[styles.recordsText, { color: colors.text }]}>📂 Old Records</Text>
-                    </TouchableOpacity>
-                </View>
+                <Text style={[styles.headerTitle, { color: colors.text }]}>💰 Payments</Text>
+                <TouchableOpacity onPress={testDBConnection} style={[styles.testButton, { backgroundColor: isLight ? "#F0F9FF" : "#1E3A8A", borderColor: "#0EA5E9" }]}>
+                    <Text style={[styles.testButtonText, { color: "#0369A1" }]}>🧪 Test DB</Text>
+                </TouchableOpacity>
+                <TouchableOpacity onPress={() => router.push("/payment-records")} style={[styles.recordsButton, { backgroundColor: isLight ? "#F3F4F6" : "#1E293B", borderColor: colors.border }]}>
+                    <Text style={[styles.recordsText, { color: colors.text }]}>📂 Old Records</Text>
+                </TouchableOpacity>
+            </View>
                 {latestPayment && (
                     <View style={[styles.latestPaymentCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
                         <View style={styles.latestBadge}><Text style={styles.latestText}>🆕 Latest Payment</Text></View>
